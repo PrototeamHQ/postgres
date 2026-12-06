@@ -5,8 +5,10 @@
 name: auto-merge-approvals
 
 on:
+  # Adding the label merges a head that is already approved, as no later event may come. Taking do-not-merge off or
+  # leaving draft can merge too.
   pull_request_target: # zizmor: ignore[dangerous-triggers] nothing from the pull request runs
-    types: [ready_for_review, unlabeled]
+    types: [labeled, ready_for_review, unlabeled]
   pull_request_review:
     types: [submitted, dismissed]
   # This repository's CI workflows, by name. Never list auto-merge-approvals itself.
@@ -26,6 +28,8 @@ permissions:
 
 jobs:
   merge:
+    # Adding another label runs nothing.
+    if: github.event.action != 'labeled' || github.event.label.name == 'auto-merge-approvals'
     uses: protobase-community/.github/.github/workflows/auto-merge-approvals.yml@main # zizmor: ignore[unpinned-uses] main is the reviewed version
     with:
       dispatch-after-merge: image.yml
