@@ -1,0 +1,58 @@
+name: stable-minor
+
+# Every day, starts image.yml on main when the Dockerfile's base tag, which carries only Postgres 18's stable
+# releases, holds a newer Postgres minor than the newest published image (README.md#building-and-publishing).
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # A version with no plain major.minor, such as a beta's 19~beta1, matches nothing and stops the check. bash runs
+      # with pipefail, so a failed lookup stops the check rather than read as nothing published.
+      - name: Start image.yml when the base's minor is not published yet
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(sed -n 's/^ARG BASE=//p' Dockerfile)
+          stable=$(docker buildx imagetools inspect "$base" --format '{{json (index .Image "linux/amd64").Config.Env}}' \
+            | jq -r '.[] | select(startswith("PG_VERSION=")) | ltrimstr("PG_VERSION=")' \
+            | sed -nE 's/^([0-9]+\.[0-9]+)-.*/\1/p')
+          if [ -z "$stable" ]; then
+            echo "::error::$base holds no stable Postgres version"
+            exit 1
+          fi
+          # A tag counts once it holds both architectures: image.yml pushes each architecture's image under the tag
+          # before it puts the manifest list of both there, so a failed publish can leave a tag with one.
+          repo=ghcr.io/prototeamhq/postgres
+          token=$(curl -fsS "https://ghcr.io/token?scope=repository:prototeamhq/postgres:pull" | jq -r .token)
+          tags=$(curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/prototeamhq/postgres/tags/list?n=10000" \
+            | jq -r '.tags[] | select(test("^[0-9]+\\.[0-9]+-[0-9]+$"))' | sort -Vr)
+          for tag in $tags; do
+            minor=${tag%-*}
+            if [ "$(printf '%s\n%s\n' "$stable" "$minor" | sort -V | tail -n 1)" != "$minor" ]; then
+              break
+            fi
+            complete=$(docker buildx imagetools inspect "$repo:$tag" --format '{{json .Manifest}}' \
+              | jq '[.manifests[]?.platform | "\(.os)/\(.architecture)"] | index("linux/amd64") != null and index("linux/arm64") != null')
+            if [ "$complete" = true ]; then
+              echo "Postgres $stable is published already, as $tag." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          gh workflow run image.yml --ref main
+          echo "Started image.yml on main for Postgres $stable, which no tag holds for both architectures." >> "$GITHUB_STEP_SUMMARY"
