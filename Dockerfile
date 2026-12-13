@@ -1,7 +1,7 @@
 # Postgres 18 with its extensions (README.md): docker-library's postgres image, PGDG's packages,
 # Groonga's pgroonga, the upstream pg18 builds of pg_graphql, pg_jsonschema and wrappers, and source
 # builds of the rest. Every source is pinned.
-ARG BASE=docker.io/library/postgres:18.6-trixie@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+ARG BASE=docker.io/library/postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 
 # The base image with PGDG's archive as an apt source, for the build stages' pinned server headers: PGDG's main
 # repository keeps only the latest few builds of a package, its archive every one. The archive is served over HTTPS,
