@@ -34,12 +34,23 @@ jobs:
             echo "::error::$base holds no stable Postgres version"
             exit 1
           fi
+          # A tag counts once it holds both architectures: image.yml pushes each architecture's image under the tag
+          # before it puts the manifest list of both there, so a failed publish can leave a tag with one.
+          repo=ghcr.io/prototeamhq/postgres
           token=$(curl -fsS "https://ghcr.io/token?scope=repository:prototeamhq/postgres:pull" | jq -r .token)
-          published=$(curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/prototeamhq/postgres/tags/list?n=10000" \
-            | jq -r '.tags[]' | sed -nE 's/^([0-9]+\.[0-9]+)-[0-9]+$/\1/p' | sort -V | tail -n 1)
-          if [ "$(printf '%s\n%s\n' "$stable" "$published" | sort -V | tail -n 1)" = "$published" ]; then
-            echo "Postgres $stable is published already." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+          tags=$(curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/prototeamhq/postgres/tags/list?n=10000" \
+            | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+-[0-9]+$' | sort -Vr)
+          for tag in $tags; do
+            minor=${tag%-*}
+            if [ "$(printf '%s\n%s\n' "$stable" "$minor" | sort -V | tail -n 1)" != "$minor" ]; then
+              break
+            fi
+            complete=$(docker buildx imagetools inspect "$repo:$tag" --format '{{json .Manifest}}' \
+              | jq '[.manifests[]?.platform | "\(.os)/\(.architecture)"] | index("linux/amd64") != null and index("linux/arm64") != null')
+            if [ "$complete" = true ]; then
+              echo "Postgres $stable is published already, as $tag." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
           gh workflow run image.yml --ref main
-          echo "Started image.yml on main for Postgres $stable; the newest published was ${published:-none}." >> "$GITHUB_STEP_SUMMARY"
+          echo "Started image.yml on main for Postgres $stable, which no tag holds for both architectures." >> "$GITHUB_STEP_SUMMARY"
