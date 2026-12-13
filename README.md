@@ -13,7 +13,8 @@ than by tag.
 
 ## What it holds
 
-The `Dockerfile`, on docker-library's `postgres:18.7-trixie`, pinned by digest:
+The `Dockerfile`, on docker-library's `postgres:18-trixie`, which carries Postgres 18's latest stable minor
+(never a beta or release candidate); every other source is pinned:
 
 | From | What |
 |---|---|
@@ -81,8 +82,12 @@ The server reads `/etc/postgresql/postgresql.conf`, outside `PGDATA`, run as
 `.github/workflows/image.yml` builds the image and runs `test/image.test.ts` on it for every push
 and pull request, for linux/amd64 and linux/arm64, each on a native runner. On `main` it pushes
 `ghcr.io/prototeamhq/postgres:<postgres minor>-<build number>`, one tag over both architectures, and
-the run's summary shows the digest. The build takes about 4 minutes at 4 CPUs, and the image is
-about 1 GB.
+the run's summary shows the digest and the base it was built on. Each run builds both architectures on the
+base tag's digest at its start. The build takes about 4 minutes at 4 CPUs, and the image is about 1 GB.
+
+`.github/workflows/stable-minor.yml` runs every day and starts `image.yml` on `main` when the base tag
+holds a newer Postgres minor than the newest published tag, so a new stable minor is published within a
+day of docker-library's image, with no commit.
 
 The test initialises the image as above and checks that, logged in as the login role `app`:
 - every extension is created inside a transaction that rolls back, and inside the same transaction committed;
@@ -102,7 +107,7 @@ TEST_POSTGRES_IMAGE=postgres-image:dev bun test
 
 ## Bumping
 
-- **A Postgres minor.** Change `BASE` to the new `postgres:18.x-trixie` digest. PGDG builds its
+- **A Postgres minor.** Nothing to change: `stable-minor.yml` publishes it. PGDG builds its
   extension packages per major, so their pins stay. A minor needs no `ALTER EXTENSION`.
 - **A PGDG or Groonga package.** Change its pinned version. A rebuild never takes a new release
   unasked. When PGDG drops an old version from its pool, the build fails until the pin moves.

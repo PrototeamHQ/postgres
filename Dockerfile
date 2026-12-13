@@ -1,7 +1,9 @@
 # Postgres 18 with its extensions (README.md): docker-library's postgres image, PGDG's packages,
 # Groonga's pgroonga, the upstream pg18 builds of pg_graphql, pg_jsonschema and wrappers, and source
-# builds of the rest. Every source is pinned.
-ARG BASE=docker.io/library/postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+# builds of the rest. Every source is pinned but the base, which follows Postgres 18's latest stable minor:
+# docker-library's 18-trixie tag carries only 18.x releases, never a beta or release candidate. image.yml builds on
+# that tag's digest at the time of the run (README.md#building-and-publishing).
+ARG BASE=docker.io/library/postgres:18-trixie
 
 # The base image with PGDG's archive as an apt source, for the build stages' pinned server headers: PGDG's main
 # repository keeps only the latest few builds of a package, its archive every one. The archive is served over HTTPS,
@@ -72,8 +74,10 @@ RUN fetch https://packages.groonga.org/debian/pool/trixie/main/g/groonga-apt-sou
       3406de4b8965c44a0e793090efbb0996a1802930159e7aa3f31c97dbef127c34
 
 FROM ${BASE}
+ARG BASE
 LABEL org.opencontainers.image.source=https://github.com/PrototeamHQ/postgres \
-      org.opencontainers.image.licenses=Apache-2.0
+      org.opencontainers.image.licenses=Apache-2.0 \
+      org.opencontainers.image.base.name=${BASE}
 COPY --from=downloads /downloads/groonga-apt-source_2026.04.28-1_all.deb /tmp/
 # PGDG's main repository keeps only the latest few builds of a package; its archive keeps every one, so
 # the pins below stay installable. It is served over HTTPS, so it is added once ca-certificates is in.
