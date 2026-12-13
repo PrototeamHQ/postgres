@@ -21,8 +21,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # A version with no plain major.minor, such as a beta's 19~beta1, matches nothing and stops the check.
+      # A version with no plain major.minor, such as a beta's 19~beta1, matches nothing and stops the check. bash runs
+      # with pipefail, so a failed lookup stops the check rather than read as nothing published.
       - name: Start image.yml when the base's minor is not published yet
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -39,7 +41,7 @@ jobs:
           repo=ghcr.io/prototeamhq/postgres
           token=$(curl -fsS "https://ghcr.io/token?scope=repository:prototeamhq/postgres:pull" | jq -r .token)
           tags=$(curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/prototeamhq/postgres/tags/list?n=10000" \
-            | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+-[0-9]+$' | sort -Vr)
+            | jq -r '.tags[] | select(test("^[0-9]+\\.[0-9]+-[0-9]+$"))' | sort -Vr)
           for tag in $tags; do
             minor=${tag%-*}
             if [ "$(printf '%s\n%s\n' "$stable" "$minor" | sort -V | tail -n 1)" != "$minor" ]; then

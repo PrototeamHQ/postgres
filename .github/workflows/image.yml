@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - id: resolve
+        shell: bash
         run: |
           base=$(sed -n 's/^ARG BASE=//p' Dockerfile)
           digest=$(docker buildx imagetools inspect "$base" --format '{{json .Manifest}}' | jq -r .digest)
