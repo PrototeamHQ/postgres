@@ -13,7 +13,7 @@ than by tag.
 
 ## What it holds
 
-The `Dockerfile`, on docker-library's `postgres:18.6-trixie`, pinned by digest:
+The `Dockerfile`, on docker-library's `postgres:18.7-trixie`, pinned by digest:
 
 | From | What |
 |---|---|
